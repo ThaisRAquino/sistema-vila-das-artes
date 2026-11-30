@@ -204,3 +204,14 @@ def test_associado_nao_envia_documento_de_outro(app):
     c = associado_logado(app)
     r = c.post(f"/associado/documentos/{outro}", data={"arquivo": (foto(), "x.jpg")}, content_type="multipart/form-data")
     assert r.status_code == 404
+
+
+def test_associado_envia_pdf_mesmo_sem_extensao_no_nome(app):
+    """Arquivos escolhidos do Google Drive no Android às vezes chegam como "CNH" (sem .pdf)."""
+    import io
+    c = associado_logado(app)
+    d = doc(app)
+    pdf = io.BytesIO(b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n")
+    c.post(f"/associado/documentos/{d.id}", data={"arquivo": (pdf, "CNH")}, content_type="multipart/form-data")
+    d = doc(app)
+    assert d.status == "em_analise" and d.arquivo.endswith(".pdf")

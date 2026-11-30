@@ -52,6 +52,16 @@ def salvar_comprovante(arquivo, pasta=None):
     if not arquivo or not arquivo.filename:
         return None, "Anexe a foto ou o PDF do comprovante."
     extensao = arquivo.filename.rsplit(".", 1)[-1].lower() if "." in arquivo.filename else ""
+    # No Android, arquivos vindos do Google Drive ou do WhatsApp às vezes chegam sem extensão no nome
+    # (ex.: "CNH" ou "document"). Nesse caso, olha o começo do arquivo e o tipo informado pelo celular.
+    if extensao not in EXTENSOES:
+        inicio = arquivo.stream.read(8)
+        arquivo.stream.seek(0)
+        tipo = (arquivo.mimetype or "").lower()
+        if inicio.startswith(b"%PDF") or tipo == "application/pdf":
+            extensao = "pdf"
+        elif tipo.startswith("image/") or inicio[:3] == b"\xff\xd8\xff" or inicio.startswith(b"\x89PNG"):
+            extensao = "jpg"
     if extensao not in EXTENSOES:
         return None, "Formato não aceito. Use uma foto (JPG, PNG ou HEIC) ou PDF."
     if extensao == "pdf":
