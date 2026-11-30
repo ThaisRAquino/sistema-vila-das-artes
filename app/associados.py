@@ -443,6 +443,9 @@ def enviar_documento(associado_id, documento_id):
     documento = db.session.get(Documento, documento_id)
     if not documento or documento.associado_id != associado_id:
         abort(404)
+    # Documento já conferido: só a conferência pode trocar o arquivo
+    if documento.status == "entregue" and not pode("associados.conferir_documento"):
+        abort(403)
     erro = salvar_documento(documento, request.files.get("arquivo"), pelo_associado=False)
     if erro:
         flash(erro, "erro")
@@ -492,6 +495,24 @@ def conferir_documento(associado_id, documento_id):
         documento.motivo_recusa = motivo[:200]
         flash(f"{documento.tipo} recusado: {motivo}. Avise o associado para enviar de novo.", "aviso")
     db.session.commit()
+    return redirect(url_for("associados.ficha", associado_id=associado_id) + "#documentos")
+
+
+@bp.route("/<int:associado_id>/documentos/<int:documento_id>/excluir", methods=["POST"])
+@login_required
+def excluir_documento(associado_id, documento_id):
+    """Apaga o arquivo enviado (por engano ou errado). O documento volta a faltar."""
+    from .documentos import excluir_documento as excluir
+
+    documento = db.session.get(Documento, documento_id)
+    if not documento or documento.associado_id != associado_id:
+        abort(404)
+    if request.form.get("confirmar") != "1":
+        flash("Marque a confirmação para excluir o arquivo.", "aviso")
+    else:
+        excluir(documento)
+        db.session.commit()
+        flash(f"Arquivo de {documento.tipo} excluído. O documento voltou para pendente.", "ok")
     return redirect(url_for("associados.ficha", associado_id=associado_id) + "#documentos")
 
 

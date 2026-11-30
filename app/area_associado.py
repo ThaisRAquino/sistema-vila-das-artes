@@ -224,6 +224,45 @@ def inicio(associado):
     )
 
 
+def pode_mexer(documento):
+    return documento.status == "pendente" or (documento.status == "em_analise" and documento.enviado_pelo_associado)
+
+
+def documento_do_associado(associado, documento_id):
+    documento = db.session.get(Documento, documento_id)
+    if not documento or documento.associado_id != associado.id:
+        abort(404)
+    return documento
+
+
+@bp.route("/documentos/<int:documento_id>/arquivo")
+@associado_required
+def ver_documento(associado, documento_id):
+    """O associado vê o arquivo que ele mesmo enviou (enquanto está em análise)."""
+    from .documentos import pasta_documentos
+
+    documento = documento_do_associado(associado, documento_id)
+    if not documento.arquivo or not pode_mexer(documento):
+        abort(404)
+    return send_from_directory(pasta_documentos(), documento.arquivo)
+
+
+@bp.route("/documentos/<int:documento_id>/excluir", methods=["POST"])
+@associado_required
+def excluir_documento(associado, documento_id):
+    """O associado apaga o arquivo que mandou por engano, antes da equipe conferir."""
+    from .documentos import excluir_documento as excluir
+
+    documento = documento_do_associado(associado, documento_id)
+    if documento.status != "em_analise" or not documento.enviado_pelo_associado:
+        flash("Este envio não pode mais ser excluído. Fale com a associação.", "aviso")
+    else:
+        excluir(documento)
+        db.session.commit()
+        flash(f"Envio de {documento.tipo} excluído. Você pode enviar de novo quando quiser.", "ok")
+    return redirect(url_for("area.inicio") + "#documentos")
+
+
 @bp.route("/documentos/<int:documento_id>", methods=["POST"])
 @associado_required
 def enviar_documento(associado, documento_id):
@@ -233,8 +272,9 @@ def enviar_documento(associado, documento_id):
     documento = db.session.get(Documento, documento_id)
     if not documento or documento.associado_id != associado.id:
         abort(404)
-    if documento.status != "pendente":
-        flash("Este documento não está faltando.", "aviso")
+    # Pode enviar o que está faltando ou trocar o arquivo que ele mesmo mandou e ainda não foi conferido
+    if not pode_mexer(documento):
+        flash("Este documento já foi conferido pela equipe. Para trocar, fale com a associação.", "aviso")
         return redirect(url_for("area.inicio") + "#documentos")
     erro = salvar_documento(documento, request.files.get("arquivo"), pelo_associado=True)
     if erro:

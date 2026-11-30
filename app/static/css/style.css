@@ -169,3 +169,8 @@ form.ficha-form legend { font-family: "Bricolage Grotesque", "Segoe UI", Arial, 
   .menu.aberto nav, .menu.aberto .rodape { display: flex; }
   .menu.aberto .rodape { display: block; }
 }
+
+/* Trocar / excluir arquivo de documento */
+.acao-doc > summary { list-style: none; display: inline-flex; }
+.acao-doc > summary::-webkit-details-marker { display: none; }
+.acao-doc[open] { flex-basis: 100%; }

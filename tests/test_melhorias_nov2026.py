@@ -215,3 +215,59 @@ def test_associado_envia_pdf_mesmo_sem_extensao_no_nome(app):
     c.post(f"/associado/documentos/{d.id}", data={"arquivo": (pdf, "CNH")}, content_type="multipart/form-data")
     d = doc(app)
     assert d.status == "em_analise" and d.arquivo.endswith(".pdf")
+
+
+# ---------- trocar e excluir documento (30/11) ----------
+
+def test_associado_troca_e_exclui_o_proprio_envio(app):
+    import io, os
+    c = associado_logado(app)
+    d = doc(app)
+    c.post(f"/associado/documentos/{d.id}", data={"arquivo": (foto(), "rg.jpg")}, content_type="multipart/form-data")
+    primeiro = doc(app).arquivo
+    assert "Trocar arquivo" in c.get("/associado/").get_data(as_text=True)
+    assert c.get(f"/associado/documentos/{d.id}/arquivo").status_code == 200
+    pdf = io.BytesIO(b"%PDF-1.4\n%%EOF\n")
+    c.post(f"/associado/documentos/{d.id}", data={"arquivo": (pdf, "rg.pdf")}, content_type="multipart/form-data")
+    d = doc(app)
+    assert d.status == "em_analise" and d.arquivo.endswith(".pdf")
+    assert not os.path.exists(os.path.join(app.instance_path, "documentos", primeiro))
+    segundo = d.arquivo
+    c.post(f"/associado/documentos/{d.id}/excluir")
+    d = doc(app)
+    assert d.status == "pendente" and d.arquivo is None
+    assert not os.path.exists(os.path.join(app.instance_path, "documentos", segundo))
+
+
+def test_associado_nao_mexe_em_documento_ja_conferido(app):
+    c = associado_logado(app)
+    d = doc(app)
+    c.post(f"/associado/documentos/{d.id}", data={"arquivo": (foto(), "rg.jpg")}, content_type="multipart/form-data")
+    entrar(app, "adm").post(f"/associados/1/documentos/{d.id}/conferir", data={"acao": "aprovar"})
+    c.post(f"/associado/documentos/{d.id}/excluir")
+    c.post(f"/associado/documentos/{d.id}", data={"arquivo": (foto(), "outro.jpg")}, content_type="multipart/form-data")
+    assert doc(app).status == "entregue"
+    assert c.get(f"/associado/documentos/{d.id}/arquivo").status_code == 404
+
+
+def test_administracao_troca_e_exclui_documento_entregue(app):
+    adm = entrar(app, "adm")
+    d = doc(app)
+    adm.post(f"/associados/1/documentos/{d.id}/enviar", data={"arquivo": (foto(), "rg.jpg")}, content_type="multipart/form-data")
+    assert doc(app).status == "entregue"
+    assert "Excluir arquivo" in adm.get("/associados/1").get_data(as_text=True)
+    adm.post(f"/associados/1/documentos/{d.id}/excluir")  # sem confirmar: nada muda
+    assert doc(app).status == "entregue"
+    adm.post(f"/associados/1/documentos/{d.id}/excluir", data={"confirmar": "1"})
+    d = doc(app)
+    assert d.status == "pendente" and d.arquivo is None
+
+
+def test_voluntario_nao_exclui_nem_troca_documento_entregue(app):
+    adm = entrar(app, "adm")
+    d = doc(app)
+    adm.post(f"/associados/1/documentos/{d.id}/enviar", data={"arquivo": (foto(), "rg.jpg")}, content_type="multipart/form-data")
+    vol = entrar(app, "vol")
+    assert vol.post(f"/associados/1/documentos/{d.id}/excluir", data={"confirmar": "1"}).status_code == 403
+    r = vol.post(f"/associados/1/documentos/{d.id}/enviar", data={"arquivo": (foto(), "x.jpg")}, content_type="multipart/form-data")
+    assert r.status_code == 403 and doc(app).status == "entregue"

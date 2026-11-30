@@ -39,3 +39,14 @@ def salvar_documento(documento, arquivo, pelo_associado):
     documento.conferido_por_id = None
     documento.conferido_em = None
     return None
+
+
+def excluir_documento(documento):
+    """Apaga o arquivo enviado e o documento volta a "faltando"."""
+    apagar_arquivo(documento)
+    documento.status = "pendente"
+    documento.enviado_em = None
+    documento.enviado_pelo_associado = False
+    documento.motivo_recusa = None
+    documento.conferido_por_id = None
+    documento.conferido_em = None

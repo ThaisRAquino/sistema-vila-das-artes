@@ -164,11 +164,32 @@
           <input type="file" name="arquivo" data-reduzir accept="image/*,application/pdf" aria-label="Foto ou PDF de {{ d.tipo }}" required style="flex: 1 1 180px; font-size: 13px">
           <button class="btn btn-pequeno" type="submit">Anexar</button>
         </form>
+        {% elif d.arquivo and (d.status == 'em_analise' or pode('conferencia')) %}
+        <div style="width: 100%; display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start; margin-top: 6px">
+          <details class="acao-doc">
+            <summary class="btn btn-pequeno">Trocar arquivo</summary>
+            <form method="post" enctype="multipart/form-data" action="{{ url_for('associados.enviar_documento', associado_id=a.id, documento_id=d.id) }}" style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <input type="file" name="arquivo" data-reduzir accept="image/*,application/pdf" aria-label="Novo arquivo de {{ d.tipo }}" required style="flex: 1 1 180px; font-size: 13px">
+              <button class="btn btn-pequeno btn-primario" type="submit">Enviar no lugar</button>
+            </form>
+          </details>
+          {% if pode('associados.excluir_documento') %}
+          <details class="acao-doc">
+            <summary class="btn btn-pequeno btn-perigo">Excluir arquivo</summary>
+            <form method="post" action="{{ url_for('associados.excluir_documento', associado_id=a.id, documento_id=d.id) }}" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px">
+              <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+              <label style="display: flex; gap: 6px; align-items: center; font-size: 13px"><input type="checkbox" name="confirmar" value="1" required> Apagar o arquivo de {{ d.tipo }} (volta para pendente)</label>
+              <button class="btn btn-pequeno btn-perigo" type="submit">Excluir</button>
+            </form>
+          </details>
+          {% endif %}
+        </div>
         {% endif %}
       </div>
       {% endfor %}
     </div>
-    <p class="nota" style="margin-top: 12px">Anexe a foto ou o PDF do documento, ou clique na etiqueta para marcar como entregue sem arquivo. Documentos enviados pelo associado no app aparecem aqui para aprovar ou recusar.</p>
+    <p class="nota" style="margin-top: 12px">Anexe a foto ou o PDF do documento, ou clique na etiqueta para marcar como entregue sem arquivo. Use “Trocar arquivo” ou “Excluir arquivo” se algo foi enviado errado. Documentos enviados pelo associado no app aparecem aqui para aprovar ou recusar.</p>
   </section>
 
   <section class="painel">

@@ -71,11 +71,31 @@
         <input type="file" name="arquivo" data-reduzir accept="image/*,application/pdf" aria-label="Foto ou PDF de {{ d.tipo }}" required style="flex: 1 1 180px; font-size: 13px">
         <button class="btn btn-pequeno btn-primario" type="submit">Enviar documento</button>
       </form>
+      {% elif d.status == 'em_analise' and d.enviado_pelo_associado %}
+      <div style="width: 100%; display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start; margin-top: 6px">
+        {% if d.arquivo %}<a class="btn btn-pequeno" href="{{ url_for('area.ver_documento', documento_id=d.id) }}" target="_blank" rel="noopener">Ver o que enviei</a>{% endif %}
+        <details class="acao-doc">
+          <summary class="btn btn-pequeno">Trocar arquivo</summary>
+          <form method="post" enctype="multipart/form-data" action="{{ url_for('area.enviar_documento', documento_id=d.id) }}" style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <input type="file" name="arquivo" data-reduzir accept="image/*,application/pdf" aria-label="Novo arquivo de {{ d.tipo }}" required style="flex: 1 1 180px; font-size: 13px">
+            <button class="btn btn-pequeno btn-primario" type="submit">Enviar no lugar</button>
+          </form>
+        </details>
+        <details class="acao-doc">
+          <summary class="btn btn-pequeno btn-perigo">Excluir envio</summary>
+          <form method="post" action="{{ url_for('area.excluir_documento', documento_id=d.id) }}" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+            <span style="font-size: 13px">Apagar o arquivo de {{ d.tipo }}?</span>
+            <button class="btn btn-pequeno btn-perigo" type="submit">Sim, excluir</button>
+          </form>
+        </details>
+      </div>
       {% endif %}
     </div>
     {% endfor %}
   </div>
-  <p class="nota" style="margin: 10px 0 0">Tire uma foto nítida do documento inteiro ou envie em PDF. O documento só aparece como entregue depois que a equipe confere.</p>
+  <p class="nota" style="margin: 10px 0 0">Tire uma foto nítida do documento inteiro ou envie em PDF. O documento só aparece como entregue depois que a equipe confere. Enquanto estiver em análise, você pode trocar ou excluir o arquivo.</p>
 </section>
 
 <section class="painel">
