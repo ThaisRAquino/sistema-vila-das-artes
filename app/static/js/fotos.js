@@ -1,4 +1,5 @@
-/* Reduz fotos no próprio celular antes de enviar (máx. 1600 px, JPG).
+/* Prepara o arquivo no próprio celular antes de enviar: reduz fotos (máx. 1600 px, JPG) e
+   copia PDFs e outros arquivos para a memória, para o envio não falhar com arquivos do Google Drive.
    Fotos de celular costumam ter de 3 a 15 MB; reduzidas ficam com cerca de 300 KB e o envio é rápido
    mesmo com internet fraca. Se o navegador não conseguir abrir a foto (ex.: HEIC no Android),
    o arquivo original é enviado e o servidor converte. Vale para <input type="file" data-reduzir>. */
@@ -21,20 +22,55 @@
     }).catch(function () { return null; });
   }
 
+  // Copia o arquivo para a memória do celular logo que ele é escolhido.
+  // Arquivos escolhidos do Google Drive (ou de outra nuvem) às vezes "somem" antes do envio e o Chrome
+  // mostra "Não foi possível acessar seu arquivo – ERR_UPLOAD_FILE_CHANGED". Com a cópia, o envio usa
+  // o arquivo já lido e não depende mais do Drive.
+  function copiar(arquivo) {
+    if (!arquivo.arrayBuffer) return Promise.resolve(arquivo);
+    return arquivo.arrayBuffer().then(function (bytes) {
+      return new File([bytes], arquivo.name || "arquivo", { type: arquivo.type || "application/octet-stream" });
+    });
+  }
+
+  function trocar(campo, arquivo) {
+    if (!window.DataTransfer) return;
+    try {
+      var dt = new DataTransfer();
+      dt.items.add(arquivo);
+      campo.files = dt.files;
+    } catch (erro) { /* navegador antigo: envia como está */ }
+  }
+
+  function avisar(campo, texto) {
+    var aviso = campo.parentNode.querySelector(".aviso-arquivo");
+    if (!aviso) {
+      aviso = document.createElement("span");
+      aviso.className = "aviso-arquivo";
+      aviso.setAttribute("role", "alert");
+      aviso.style.cssText = "flex-basis: 100%; font-size: 13px; color: var(--risco-texto, #B42318)";
+      campo.parentNode.insertBefore(aviso, campo.nextSibling);
+    }
+    aviso.textContent = texto;
+    aviso.hidden = !texto;
+  }
+
   document.addEventListener("change", function (e) {
     var campo = e.target;
     if (!campo.matches || !campo.matches('input[type="file"][data-reduzir]') || !campo.files.length) return;
+    var original = campo.files[0];
     var form = campo.form, botao = form && form.querySelector('[type="submit"]');
     var texto = botao && botao.textContent;
-    if (botao) { botao.disabled = true; botao.textContent = "Preparando a foto…"; }
-    reduzir(campo.files[0]).then(function (menor) {
-      if (menor && menor.size < campo.files[0].size && window.DataTransfer) {
-        try {
-          var dt = new DataTransfer();
-          dt.items.add(menor);
-          campo.files = dt.files;
-        } catch (erro) { /* navegador antigo: envia a original */ }
-      }
+    avisar(campo, "");
+    if (botao) { botao.disabled = true; botao.textContent = "Preparando o arquivo…"; }
+    reduzir(original).then(function (menor) {
+      if (menor && menor.size < original.size) return menor;
+      return copiar(original);
+    }).then(function (pronto) {
+      if (pronto !== original) trocar(campo, pronto);
+    }).catch(function () {
+      campo.value = "";
+      avisar(campo, "Não foi possível abrir este arquivo. Se ele está no Google Drive, baixe para o celular primeiro (no Drive: ⋮ → Fazer download) e escolha de novo, ou tire uma foto do documento.");
     }).finally(function () {
       if (botao) { botao.disabled = false; botao.textContent = texto; }
     });
