@@ -59,11 +59,23 @@
     <div class="linha-acoes" style="flex-direction: column; align-items: stretch; gap: 8px; flex: 0 1 300px">
       <form method="post" action="{{ url_for('associados.gerar_acesso', associado_id=a.id) }}">
         <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-        <button class="btn btn-primario" type="submit" style="width: 100%">{{ 'Gerar código para trocar a senha' if a.senha_hash else 'Gerar código de 1º acesso' }}</button>
+        {% set codigo_ok = a.codigo_acesso and a.codigo_expira_em and a.codigo_expira_em > agora %}
+        <button class="btn btn-primario" type="submit" style="width: 100%">{% if codigo_ok %}Dar mais 7 dias ao código (continua o mesmo){% elif a.senha_hash %}Gerar código para trocar a senha{% else %}Gerar código de 1º acesso{% endif %}</button>
       </form>
       {% if a.codigo_acesso %}
-        <div class="nota" style="margin: 0">Código atual: <b style="letter-spacing: .15em">{{ a.codigo_acesso }}</b> · vale até {{ a.codigo_expira_em|data }}</div>
-        {{ whatsapp(a, 'acesso', 'Enviar código pelo WhatsApp', 'btn btn-whats') }}
+        <div class="nota" style="margin: 0">Código atual: <b style="letter-spacing: .15em">{{ a.codigo_acesso }}</b> · {{ 'vale até' if codigo_ok else '<b>venceu em</b>'|safe }} {{ a.codigo_expira_em|data }}
+          {% if a.codigo_gerado_em %}<br><span class="sub" style="margin:0">gerado em {{ a.codigo_gerado_em.strftime('%d/%m/%Y às %H:%M') }}{% if a.codigo_gerado_por %} por {{ a.codigo_gerado_por }}{% endif %}</span>{% endif %}</div>
+        {% if codigo_ok %}{{ whatsapp(a, 'acesso', 'Enviar código pelo WhatsApp', 'btn btn-whats') }}{% endif %}
+        {% if codigo_ok %}
+        <details>
+          <summary class="sub" style="cursor: pointer; margin: 0">Gerar um código diferente</summary>
+          <form method="post" action="{{ url_for('associados.gerar_acesso', associado_id=a.id) }}" style="display: flex; flex-direction: column; gap: 8px; margin-top: 8px">
+            <input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="novo" value="1">
+            <p class="nota" style="margin: 0">Use só se o código foi parar com outra pessoa. <b>O código já enviado para de funcionar</b> e é preciso mandar o novo.</p>
+            <button class="btn btn-pequeno btn-perigo" type="submit">Gerar código diferente</button>
+          </form>
+        </details>
+        {% endif %}
       {% endif %}
       {% if a.foto %}
       <form method="post" action="{{ url_for('associados.remover_foto', associado_id=a.id) }}">

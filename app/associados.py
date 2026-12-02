@@ -344,7 +344,7 @@ def ficha(associado_id):
     from .models import MOTIVOS_DESLIGAMENTO
 
     return render_template("associados/ficha.html", a=associado, assembleias_recentes=assembleias_recentes,
-                           motivos_desligamento=MOTIVOS_DESLIGAMENTO, hoje=date.today())
+                           motivos_desligamento=MOTIVOS_DESLIGAMENTO, hoje=date.today(), agora=datetime.now())
 
 
 @bp.route("/<int:associado_id>/editar", methods=["GET", "POST"])
@@ -583,10 +583,22 @@ def gerar_acesso(associado_id):
     """Gera o código de primeiro acesso (ou de troca de senha) da área do associado."""
     from .area_associado import gerar_codigo_acesso
 
+    from .area_associado import codigo_valido
+
     associado = buscar(associado_id)
-    codigo = gerar_codigo_acesso(associado)
+    novo = request.form.get("novo") == "1"
+    tinha = codigo_valido(associado)
+    codigo = gerar_codigo_acesso(associado, novo=novo, por=current_user.nome)
     db.session.commit()
-    flash(f"Código de acesso de {associado.nome}: {codigo} (vale 7 dias). Envie pelo WhatsApp ou entregue em mãos.", "ok")
+    validade = f"{associado.codigo_expira_em:%d/%m/%Y}"
+    if tinha and not novo:
+        flash(f"O código de {associado.nome} continua o mesmo: {codigo}. Ganhou mais 7 dias (vale até {validade}). "
+              "Pode reenviar a mesma mensagem.", "ok")
+    elif tinha:
+        flash(f"Novo código de {associado.nome}: {codigo} (vale até {validade}). O código anterior parou de funcionar: "
+              "envie este pelo WhatsApp.", "aviso")
+    else:
+        flash(f"Código de acesso de {associado.nome}: {codigo} (vale até {validade}). Envie pelo WhatsApp ou entregue em mãos.", "ok")
     return redirect(url_for("associados.ficha", associado_id=associado.id) + "#acesso")
 
 

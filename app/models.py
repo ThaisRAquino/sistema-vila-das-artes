@@ -90,6 +90,8 @@ class Associado(Carimbo, db.Model):
     senha_hash = db.Column(db.String(255))
     codigo_acesso = db.Column(db.String(12))
     codigo_expira_em = db.Column(db.DateTime)
+    codigo_gerado_em = db.Column(db.DateTime)  # quando e por quem o código atual foi gerado (ajuda a explicar "código não funciona")
+    codigo_gerado_por = db.Column(db.String(120))
     termo_aceito_em = db.Column(db.DateTime)
     termo_versao = db.Column(db.String(10))
     imagem_autorizada_em = db.Column(db.DateTime)  # autorização separada para a foto

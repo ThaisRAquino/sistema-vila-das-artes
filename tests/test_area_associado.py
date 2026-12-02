@@ -94,14 +94,14 @@ def test_codigo_errado_ou_vencido_nao_entra(app):
     c = app.test_client()
     codigo_para(app)
     r = primeiro_acesso(c, "ZZZZZZ")
-    assert "inválido" in r.get_data(as_text=True)
+    assert "não conferem" in r.get_data(as_text=True)
     with app.app_context():
         a = ana()
         codigo = gerar_codigo_acesso(a)
         a.codigo_expira_em = datetime.now() - timedelta(minutes=1)
         db.session.commit()
     r = primeiro_acesso(c, codigo)
-    assert "vencido" in r.get_data(as_text=True)
+    assert "venceu em" in r.get_data(as_text=True)
 
 
 def test_bloqueio_depois_de_5_tentativas(app):

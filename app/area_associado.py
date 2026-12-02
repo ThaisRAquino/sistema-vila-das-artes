@@ -38,12 +38,34 @@ def pasta_fotos():
     return pasta
 
 
-def gerar_codigo_acesso(associado, dias=7):
-    """Código de primeiro acesso (ou para trocar a senha), gerado pela equipe."""
-    codigo = "".join(secrets.choice(LETRAS_CODIGO) for _ in range(6))
-    associado.codigo_acesso = codigo
-    associado.codigo_expira_em = datetime.now() + timedelta(days=dias)
-    return codigo
+DIAS_CODIGO = 7
+
+
+def codigo_valido(associado, agora=None):
+    agora = agora or datetime.now()
+    return bool(associado.codigo_acesso and associado.codigo_expira_em and associado.codigo_expira_em > agora)
+
+
+def gerar_codigo_acesso(associado, dias=DIAS_CODIGO, novo=False, por=None):
+    """Código de primeiro acesso (ou para trocar a senha), gerado pela equipe.
+
+    Se o associado já tem um código válido, o código CONTINUA O MESMO e só ganha mais 7 dias.
+    Antes, cada clique em "Gerar código" criava um código diferente e o que já tinha sido mandado
+    pelo WhatsApp parava de funcionar (parecia que o código "vencia" em menos de 7 dias).
+    Um código diferente só é criado quando a equipe pede de propósito (novo=True).
+    """
+    agora = datetime.now()
+    if novo or not codigo_valido(associado, agora):
+        associado.codigo_acesso = "".join(secrets.choice(LETRAS_CODIGO) for _ in range(6))
+        associado.codigo_gerado_em = agora
+        associado.codigo_gerado_por = por
+    associado.codigo_expira_em = agora + timedelta(days=dias)
+    return associado.codigo_acesso
+
+
+def limpar_codigo(texto):
+    """Aceita o código digitado com espaço, traço ou letra minúscula (ex.: "ab3 k9x")."""
+    return "".join(c for c in (texto or "").upper() if c.isalnum())
 
 
 def salvar_foto(associado, arquivo):
@@ -144,18 +166,20 @@ def primeiro_acesso():
             flash("Muitas tentativas. Aguarde 15 minutos e tente de novo.", "erro")
             return render_template("area/primeiro_acesso.html")
         associado = buscar_por_cpf(request.form.get("cpf"))
-        codigo = request.form.get("codigo", "").strip().upper()
+        codigo = limpar_codigo(request.form.get("codigo"))
         senha = request.form.get("senha", "")
-        valido = (
-            associado
-            and associado.codigo_acesso
-            and associado.codigo_expira_em
-            and associado.codigo_expira_em > datetime.now()
-            and secrets.compare_digest(associado.codigo_acesso, codigo)
-        )
+        confere = bool(associado and associado.codigo_acesso and secrets.compare_digest(associado.codigo_acesso, codigo))
+        valido = confere and codigo_valido(associado)
         if not valido:
             registrar_falha(chave)
-            flash("CPF ou código inválido ou vencido. Peça um novo código para a equipe.", "erro")
+            if confere:
+                flash(f"Este código venceu em {associado.codigo_expira_em:%d/%m/%Y}. Peça um novo código para a equipe.", "erro")
+            elif associado and associado.senha_hash and not associado.codigo_acesso:
+                flash("Você já criou sua senha. Use a tela Entrar, com seu CPF e a senha. "
+                      "Se esqueceu a senha, peça um código novo para a equipe.", "erro")
+            else:
+                flash("CPF ou código não conferem. Confira se digitou o código da última mensagem da associação "
+                      "(se pediu mais de uma vez, vale só o mais recente). Se continuar, peça ajuda à equipe.", "erro")
         elif len(senha) < 6:
             flash("A senha precisa ter pelo menos 6 caracteres.", "erro")
         elif senha != request.form.get("confirmar"):

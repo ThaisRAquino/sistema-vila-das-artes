@@ -271,3 +271,57 @@ def test_voluntario_nao_exclui_nem_troca_documento_entregue(app):
     assert vol.post(f"/associados/1/documentos/{d.id}/excluir", data={"confirmar": "1"}).status_code == 403
     r = vol.post(f"/associados/1/documentos/{d.id}/enviar", data={"arquivo": (foto(), "x.jpg")}, content_type="multipart/form-data")
     assert r.status_code == 403 and doc(app).status == "entregue"
+
+
+# ---------- código de primeiro acesso (02/12) ----------
+
+def test_gerar_codigo_de_novo_mantem_o_mesmo_codigo(app):
+    adm = entrar(app, "adm")
+    adm.post("/associados/1/acesso")
+    with app.app_context():
+        primeiro = db.session.get(Associado, 1).codigo_acesso
+    r = adm.post("/associados/1/acesso", follow_redirects=True).get_data(as_text=True)
+    with app.app_context():
+        a = db.session.get(Associado, 1)
+        assert a.codigo_acesso == primeiro and a.codigo_gerado_por == "adm"
+    assert "continua o mesmo" in r
+    # o associado consegue entrar com o código que recebeu primeiro, mesmo com espaço e minúscula
+    c = app.test_client()
+    r = c.post("/associado/primeiro-acesso", data={"cpf": "529.982.247-25", "codigo": " " + primeiro[:3].lower() + " " + primeiro[3:],
+                                                  "senha": "minhasenha", "confirmar": "minhasenha"})
+    assert r.status_code == 302
+    with app.app_context():
+        assert db.session.get(Associado, 1).senha_hash
+
+
+def test_codigo_diferente_so_quando_pedido(app):
+    adm = entrar(app, "adm")
+    adm.post("/associados/1/acesso")
+    with app.app_context():
+        primeiro = db.session.get(Associado, 1).codigo_acesso
+    adm.post("/associados/1/acesso", data={"novo": "1"})
+    with app.app_context():
+        assert db.session.get(Associado, 1).codigo_acesso != primeiro
+
+
+def test_mensagens_claras_no_primeiro_acesso(app):
+    from datetime import datetime, timedelta
+    adm = entrar(app, "adm")
+    adm.post("/associados/1/acesso")
+    with app.app_context():
+        a = db.session.get(Associado, 1)
+        codigo = a.codigo_acesso
+        a.codigo_expira_em = datetime.now() - timedelta(hours=1)
+        db.session.commit()
+    c = app.test_client()
+    r = c.post("/associado/primeiro-acesso", data={"cpf": "52998224725", "codigo": codigo, "senha": "x" * 8, "confirmar": "x" * 8},
+               follow_redirects=True).get_data(as_text=True)
+    assert "Este código venceu em" in r
+    with app.app_context():
+        a = db.session.get(Associado, 1)
+        a.codigo_acesso, a.codigo_expira_em = None, None
+        a.definir_senha("minhasenha")
+        db.session.commit()
+    r = c.post("/associado/primeiro-acesso", data={"cpf": "52998224725", "codigo": codigo, "senha": "x" * 8, "confirmar": "x" * 8},
+               follow_redirects=True).get_data(as_text=True)
+    assert "Você já criou sua senha" in r

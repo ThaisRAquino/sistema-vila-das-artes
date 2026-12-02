@@ -2,7 +2,7 @@
 from datetime import datetime
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
-from flask_login import login_required
+from flask_login import current_user, login_required
 
 from . import db
 from .area_associado import gerar_codigo_acesso
@@ -53,7 +53,7 @@ def gerar_em_lote():
     gerados = 0
     for a in db.session.execute(db.select(Associado).filter_by(situacao="ativo")).scalars():
         if etapa(a, agora) in ("sem_codigo", "codigo_vencido"):
-            gerar_codigo_acesso(a)
+            gerar_codigo_acesso(a, por=current_user.nome)
             gerados += 1
     db.session.commit()
     if gerados:
