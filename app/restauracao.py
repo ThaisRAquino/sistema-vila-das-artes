@@ -66,23 +66,26 @@ def restaurar_zip(caminho_zip, instance):
     """Restaura o backup na pasta instance. Devolve uma mensagem de erro ou None."""
     with zipfile.ZipFile(caminho_zip) as zipado, tempfile.TemporaryDirectory() as tmp:
         nomes = zipado.namelist()
-        if "instance/vila_das_artes.db" not in nomes:
-            return "Este arquivo não tem o banco de dados (instance/vila_das_artes.db)."
         for nome in nomes:  # só aceita arquivos dentro de instance/, sem truques de caminho
             if not nome.startswith("instance/") or ".." in nome.split("/") or os.path.isabs(nome):
                 return f"O backup tem um arquivo fora do lugar: {nome}"
+        tem_banco = "instance/vila_das_artes.db" in nomes
+        # Backup grande pode vir em partes: as partes sem o banco só trazem fotos/documentos/comprovantes.
+        so_arquivos = not tem_banco and nomes and all(n.split("/")[1] in PASTAS for n in nomes if not n.endswith("/"))
+        if not tem_banco and not so_arquivos:
+            return "Este arquivo não tem o banco de dados (instance/vila_das_artes.db)."
         zipado.extractall(tmp)
         origem = os.path.join(tmp, "instance")
-        erro = _conferir_banco(os.path.join(origem, "vila_das_artes.db"))
-        if erro:
-            return erro
-
-        db.session.remove()
-        db.engine.dispose()
-        banco = os.path.join(instance, "vila_das_artes.db")
-        if os.path.exists(banco):
-            shutil.copy2(banco, os.path.join(instance, f"antes-da-restauracao-{datetime.now():%Y-%m-%d-%H%M}.db"))
-        shutil.copy2(os.path.join(origem, "vila_das_artes.db"), banco)
+        if tem_banco:
+            erro = _conferir_banco(os.path.join(origem, "vila_das_artes.db"))
+            if erro:
+                return erro
+            db.session.remove()
+            db.engine.dispose()
+            banco = os.path.join(instance, "vila_das_artes.db")
+            if os.path.exists(banco):
+                shutil.copy2(banco, os.path.join(instance, f"antes-da-restauracao-{datetime.now():%Y-%m-%d-%H%M}.db"))
+            shutil.copy2(os.path.join(origem, "vila_das_artes.db"), banco)
         for pasta in PASTAS:
             de = os.path.join(origem, pasta)
             if os.path.isdir(de):
@@ -98,6 +101,8 @@ def restaurar_zip(caminho_zip, instance):
             shutil.copy2(chave, os.path.join(instance, "secret_key"))
             with open(chave) as f:
                 current_app.secret_key = f.read().strip()
+    if not tem_banco:
+        return None
     from . import _atualizar_banco
     _atualizar_banco()  # acrescenta colunas de versões mais novas, se o backup for antigo
     return None
@@ -126,6 +131,11 @@ def restaurar():
             arquivo.save(tmp)
             caminho = tmp.name
         try:
+            with zipfile.ZipFile(caminho) as z:
+                so_arquivos = "instance/vila_das_artes.db" not in z.namelist()
+        except zipfile.BadZipFile:
+            so_arquivos = False
+        try:
             erro = restaurar_zip(caminho, current_app.instance_path)
         except zipfile.BadZipFile:
             erro = "O arquivo não é um .zip válido."
@@ -133,6 +143,9 @@ def restaurar():
             os.remove(caminho)
         if erro:
             flash(erro, "erro")
+            return redirect(url_for("restauracao.restaurar"))
+        if so_arquivos:
+            flash("Parte com fotos e documentos restaurada. Envie a próxima parte (a do banco de dados por último).", "ok")
             return redirect(url_for("restauracao.restaurar"))
         if current_user.is_authenticated:
             logout_user()

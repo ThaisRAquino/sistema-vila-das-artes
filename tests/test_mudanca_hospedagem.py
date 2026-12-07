@@ -112,3 +112,24 @@ def test_restaura_sem_codigo_so_com_liberacao_temporaria(origem, tmp_path, monke
                    content_type="multipart/form-data", follow_redirects=True)
     assert "Backup restaurado" in r.get_data(as_text=True)
     assert novo.test_client().get("/restaurar-backup").status_code == 404  # já tem equipe: fecha sozinho
+
+
+def test_restaura_backup_em_partes(origem, tmp_path, monkeypatch):
+    import zipfile
+    zip_ = _backup_de(origem, tmp_path)
+    parte_arquivos, parte_banco = tmp_path / "p1.zip", tmp_path / "p2.zip"
+    with zipfile.ZipFile(zip_) as z, zipfile.ZipFile(parte_arquivos, "w") as a, zipfile.ZipFile(parte_banco, "w") as b:
+        for nome in z.namelist():
+            (a if nome.startswith(("instance/fotos", "instance/documentos", "instance/comprovantes")) else b).writestr(nome, z.read(nome))
+    novo = _app(tmp_path / "novo4")
+    monkeypatch.setenv("VDA_PERMITIR_RESTAURAR", "1")
+    c = novo.test_client()
+    r = c.post("/restaurar-backup", data={"arquivo": (open(parte_arquivos, "rb"), "p1.zip"), "confirmar": "1"},
+               content_type="multipart/form-data", follow_redirects=True)
+    assert "Parte com fotos" in r.get_data(as_text=True)
+    assert os.path.exists(os.path.join(novo.instance_path, "fotos", "f1.jpg"))
+    r = c.post("/restaurar-backup", data={"arquivo": (open(parte_banco, "rb"), "p2.zip"), "confirmar": "1"},
+               content_type="multipart/form-data", follow_redirects=True)
+    assert "Backup restaurado" in r.get_data(as_text=True)
+    with novo.app_context():
+        assert db.session.execute(db.select(Associado).filter_by(cpf="52998224725")).scalar_one()
