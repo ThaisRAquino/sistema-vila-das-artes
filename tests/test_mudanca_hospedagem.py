@@ -98,3 +98,17 @@ def test_redireciona_para_endereco_novo(tmp_path):
     assert r.status_code == 302 and r.headers["Location"] == "https://novo.exemplo.app/associado/entrar?x=1"
     r = app.test_client().get("/")
     assert r.headers["Location"] == "https://novo.exemplo.app/"
+
+
+def test_restaura_sem_codigo_so_com_liberacao_temporaria(origem, tmp_path, monkeypatch):
+    zip_ = _backup_de(origem, tmp_path)
+    novo = _app(tmp_path / "novo3")
+    monkeypatch.delenv("VDA_TOKEN_RESTAURAR", raising=False)
+    monkeypatch.setenv("VDA_PERMITIR_RESTAURAR", "1")
+    c = novo.test_client()
+    assert "Código de restauração" not in c.get("/restaurar-backup").get_data(as_text=True)
+    with open(zip_, "rb") as f:
+        r = c.post("/restaurar-backup", data={"arquivo": (io.BytesIO(f.read()), "b.zip"), "confirmar": "1"},
+                   content_type="multipart/form-data", follow_redirects=True)
+    assert "Backup restaurado" in r.get_data(as_text=True)
+    assert novo.test_client().get("/restaurar-backup").status_code == 404  # já tem equipe: fecha sozinho

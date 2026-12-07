@@ -3,7 +3,8 @@
 Quem pode:
   - o presidente, logado; ou
   - num sistema recém-instalado (sem nenhum usuário da equipe), quem souber o código definido
-    na variável de ambiente VDA_TOKEN_RESTAURAR da hospedagem.
+    na variável de ambiente VDA_TOKEN_RESTAURAR da hospedagem; ou, só enquanto a variável
+    VDA_PERMITIR_RESTAURAR=1 estiver ligada (apague logo depois de restaurar), sem código.
 
 O banco que existia antes é guardado em instance/antes-da-restauracao-AAAA-MM-DD-HHMM.db.
 """
@@ -36,8 +37,16 @@ def _sem_equipe():
 def _pode_restaurar(token):
     if current_user.is_authenticated and getattr(current_user, "presidente", False):
         return True
+    if not _sem_equipe():
+        return False
+    if _liberado_sem_codigo():
+        return True
     esperado = os.environ.get("VDA_TOKEN_RESTAURAR", "")
-    return bool(esperado) and _sem_equipe() and secrets.compare_digest(esperado, token or "")
+    return bool(esperado) and secrets.compare_digest(esperado, token or "")
+
+
+def _liberado_sem_codigo():
+    return os.environ.get("VDA_PERMITIR_RESTAURAR", "").lower() in ("1", "sim", "true")
 
 
 def _conferir_banco(caminho):
@@ -96,7 +105,8 @@ def restaurar_zip(caminho_zip, instance):
 
 @bp.route("/restaurar-backup", methods=["GET", "POST"])
 def restaurar():
-    if not current_user.is_authenticated and not (os.environ.get("VDA_TOKEN_RESTAURAR") and _sem_equipe()):
+    if not current_user.is_authenticated and not (
+            (os.environ.get("VDA_TOKEN_RESTAURAR") or _liberado_sem_codigo()) and _sem_equipe()):
         abort(404)
     if current_user.is_authenticated and not getattr(current_user, "presidente", False):
         abort(403)
@@ -128,4 +138,4 @@ def restaurar():
             logout_user()
         flash("Backup restaurado. Entre com o seu usuário e senha de sempre.", "ok")
         return redirect(url_for("auth.login"))
-    return render_template("restaurar.html", precisa_token=not current_user.is_authenticated)
+    return render_template("restaurar.html", precisa_token=not current_user.is_authenticated and not _liberado_sem_codigo())
