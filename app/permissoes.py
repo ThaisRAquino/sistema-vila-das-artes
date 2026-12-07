@@ -28,7 +28,7 @@ CONFERENCIA = {
 PRESIDENTE = {
     "associados.desligar", "associados.reativar",
     "equipe.lista", "equipe.novo", "equipe.redefinir_senha", "equipe.alternar_ativo", "equipe.alterar_perfil",
-    "equipe.baixar_backup",
+    "equipe.baixar_backup", "restauracao.restaurar",
 }
 
 

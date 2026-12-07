@@ -183,3 +183,24 @@ Desligue o sistema, descompacte o `.zip` do backup dentro da pasta do sistema (e
 - Bibliotecas com versão fixa e sem vulnerabilidades conhecidas (verificado com `pip-audit`); código verificado com `bandit`.
 - No PythonAnywhere, ative a verificação em duas etapas da conta e mapeie como arquivos estáticos **só** a pasta `app/static` (nunca a `instance`).
 - O texto do termo fica em `app/termo.py`. O contato oficial (WhatsApp e e-mail) fica em `app/contato.py` e aparece no termo, na área do associado, no recibo e nas mensagens. Se a diretoria mudar o texto, aumente a `VERSAO` e todos os associados precisarão aceitar de novo.
+
+
+## Hospedagem no Railway
+
+O repositório já vem pronto para o Railway (`railway.json`, `requirements.txt` com gunicorn, `.python-version`).
+
+1. Crie um serviço a partir deste repositório do GitHub (cada `git push` publica sozinho).
+2. Adicione um **volume** montado em `/data`.
+3. Variáveis do serviço:
+   - `VDA_PRODUCAO=1`
+   - `VDA_INSTANCE=/data` (banco, fotos, documentos e comprovantes ficam no volume)
+   - `SECRET_KEY=` uma chave longa e aleatória
+   - `VDA_TOKEN_RESTAURAR=` um código secreto (só para restaurar o primeiro backup; pode apagar depois)
+4. Gere o domínio público (Settings → Networking → Generate Domain).
+5. Abra `https://SEU-DOMINIO/restaurar-backup`, envie o backup `.zip` e o código. Depois entre com o usuário de sempre.
+
+### Desligar o endereço antigo (mandar todos para o novo)
+
+No servidor antigo, crie o arquivo `instance/redirecionar_para.txt` com o endereço novo
+(ex.: `https://vila-das-artes.up.railway.app`) e reinicie o sistema. Todas as páginas, inclusive as do app
+instalado no celular, passam a abrir o endereço novo.

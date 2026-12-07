@@ -31,7 +31,9 @@ def _secret_key(instance_path):
 
 
 def create_app(config=None):
-    app = Flask(__name__, instance_relative_config=True)
+    # VDA_INSTANCE: pasta dos dados (banco, fotos, documentos). Na hospedagem com disco separado
+    # (ex.: Railway, volume em /data), aponte para ele para os dados não se perderem a cada publicação.
+    app = Flask(__name__, instance_relative_config=True, instance_path=os.environ.get("VDA_INSTANCE") or None)
     os.makedirs(app.instance_path, exist_ok=True)
     app.config.update(
         SECRET_KEY=_secret_key(app.instance_path),
@@ -75,8 +77,23 @@ def create_app(config=None):
     app.register_blueprint(importacao_bp)
     app.register_blueprint(acessos_bp)
     app.register_blueprint(indicadores_bp)
+    from .restauracao import bp as restauracao_bp
+    app.register_blueprint(restauracao_bp)
 
     from .permissoes import conferir_permissao, pode
+
+    # Mudança de hospedagem: com instance/redirecionar_para.txt (ou VDA_REDIRECIONAR_PARA) contendo o
+    # endereço novo, este sistema manda todo mundo para lá, na mesma página (inclusive o app instalado).
+    destino = os.environ.get("VDA_REDIRECIONAR_PARA", "")
+    arquivo_destino = os.path.join(app.instance_path, "redirecionar_para.txt")
+    if not destino and os.path.exists(arquivo_destino):
+        with open(arquivo_destino) as f:
+            destino = f.read().strip()
+    if destino:
+        @app.before_request
+        def redirecionar_para_endereco_novo():
+            from flask import redirect
+            return redirect(destino.rstrip("/") + request.full_path.rstrip("?"), code=302)
 
     app.before_request(conferir_permissao)
     app.jinja_env.globals["pode"] = pode

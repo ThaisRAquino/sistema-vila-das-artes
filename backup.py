@@ -16,7 +16,7 @@ import zipfile
 from datetime import datetime
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-INSTANCE = os.path.join(BASE, "instance")
+INSTANCE = os.environ.get("VDA_INSTANCE") or os.path.join(BASE, "instance")
 PASTA_BACKUP = os.environ.get("VDA_PASTA_BACKUP", os.path.join(BASE, "backups"))
 
 
@@ -40,7 +40,8 @@ def fazer_backup(manter=30):
             for raiz, _, arquivos in os.walk(caminho):
                 for arquivo in arquivos:
                     completo = os.path.join(raiz, arquivo)
-                    zipado.write(completo, os.path.relpath(completo, BASE))
+                    # sempre "instance/..." no zip, mesmo quando os dados ficam em outra pasta (VDA_INSTANCE)
+                    zipado.write(completo, "instance/" + os.path.relpath(completo, INSTANCE).replace(os.sep, "/"))
         chave = os.path.join(INSTANCE, "secret_key")
         if os.path.exists(chave):
             zipado.write(chave, "instance/secret_key")

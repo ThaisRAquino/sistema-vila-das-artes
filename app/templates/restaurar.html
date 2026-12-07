@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block titulo %}Restaurar backup{% endblock %}
+{% block pagina %}
+<div class="login-pagina">
+  <div class="login-caixa" style="max-width: 520px">
+    <div class="login-topo">
+      <div><div class="marca">Restaurar backup</div>
+      <div style="margin-top: 8px; opacity: .95">Coloca neste sistema os dados de um backup (.zip): cadastro, fotos, documentos e comprovantes.</div></div>
+    </div>
+    <form method="post" enctype="multipart/form-data">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      {% with mensagens = get_flashed_messages(with_categories=true) %}
+        {% for categoria, texto in mensagens %}<div class="mensagem {{ categoria }}">{{ texto }}</div>{% endfor %}
+      {% endwith %}
+      <div class="campo"><label for="arquivo">Arquivo do backup (.zip)</label>
+        <input id="arquivo" name="arquivo" type="file" accept=".zip,application/zip" required></div>
+      {% if precisa_token %}
+      <div class="campo"><label for="token">Código de restauração</label>
+        <input id="token" name="token" type="password" autocomplete="off" required>
+        <span class="ajuda">Definido na hospedagem (VDA_TOKEN_RESTAURAR). Só funciona em sistema recém-instalado.</span></div>
+      {% endif %}
+      <label style="display: flex; gap: 8px; align-items: flex-start; font-size: 14px">
+        <input type="checkbox" name="confirmar" value="1" required>
+        <span>Entendo que os dados atuais deste sistema serão trocados pelos do backup (uma cópia do banco atual fica guardada).</span></label>
+      <button class="btn btn-primario" type="submit">Restaurar</button>
+      <p class="nota">Arquivos grandes podem levar alguns minutos para enviar. Não feche a página.</p>
+    </form>
+  </div>
+</div>
+{% endblock %}
