@@ -86,7 +86,7 @@ def test_recusa_zip_que_nao_e_backup(tmp_path, monkeypatch):
     falso.seek(0)
     r = novo.test_client().post("/restaurar-backup", data={"arquivo": (falso, "b.zip"), "token": "x", "confirmar": "1"},
                                 content_type="multipart/form-data", follow_redirects=True)
-    assert "não tem o banco" in r.get_data(as_text=True)
+    assert "fora do lugar" in r.get_data(as_text=True)
 
 
 def test_redireciona_para_endereco_novo(tmp_path):
